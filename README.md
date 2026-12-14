@@ -5,8 +5,8 @@ maintain the Individuals table used by the master ringing workbook.
 
 ## Scripts
 
-- `build_individuals_table.py` — rebuilds the Individuals tab; run after
-  every ringing session
+- `build_individuals_table.py` — builds the Summary, Individuals, and
+  `nestlings_never_resighted` tabs; run after every ringing session
 - `build_demon_tabs.py` — prepares data for DemOn upload; run a couple of
   times a year when ready to submit
 
@@ -18,6 +18,8 @@ the source workbook.
 - `build_demon_tabs.py` - DemOn upload preparation script
 - `build_individuals_table.py` - Individuals table script
 - `README.md` - this quick-start guide
+- `README_individuals_table.md` - Individuals tabs, columns, and summary calculations
+- `.github/copilot-instructions.md` - repository guidance for GitHub Copilot
 - `Instructions.txt` - detailed conversion and upload guidance
 - `requirements.txt` - Python dependency list
 - `input/` - local source workbooks (ignored by Git)
@@ -84,6 +86,9 @@ date. The Individuals tab is used by the VBA macros for live error checking.
 
 The Individuals tab is now current and the VBA macros will use it for
 live error checking during the next ringing session.
+
+For the tabs, column definitions, and Summary calculations, see
+[README_individuals_table.md](README_individuals_table.md).
 
 ---
 
