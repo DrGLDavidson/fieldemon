@@ -939,6 +939,8 @@ for i, row in enumerate(data):
         'OLD_GREATER_COVERTS':       old_greater_coverts,
         'WARNING_AGE_CODE':          '',
         'WARNING_SEX':               '',
+        'WARNING_WEIGHT':                '',
+        'WARNING_WING_LENGTH':           '',
         'WARNING_SPECIES_RINGSIZE_CONFLICT': (
             row[C_SPECIES_RINGSIZE_WARNING] if C_SPECIES_RINGSIZE_WARNING is not None else ''
         ),
