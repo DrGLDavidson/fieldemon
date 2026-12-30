@@ -15,9 +15,11 @@ including the meaning of each column and the calculations on the `Summary` tab.
 
 3. Find the timestamped workbook in `output/`.
 
-The script does not modify the source workbook. It includes records for species
-`BLUTI` (blue tit) and `GRETI` (great tit) only. Other source sheets are retained
-in the output workbook.
+The script does not modify the source workbook. The `Individuals` tab includes
+all species except placeholder/invalid species values. `Summary`,
+`nestlings_never_resighted`, and ambiguous nestling-link reporting remain
+restricted to `BLUTI` (blue tit) and `GRETI` (great tit). Other source sheets
+are retained in the output workbook.
 
 ## Generated tabs
 
@@ -51,19 +53,23 @@ summary. Invalid date values stop the script with an error.
 
 ### `Individuals`
 
-One row represents a ring number, using the included BLUTI/GRETI records. A
-nestbox age-1 bird with only one matching source row is placed on
-`nestlings_never_resighted` instead. The table is sorted by `first_seen`, then
-ring number.
+One row represents a ring number, using records for all species except
+placeholder/invalid species values. BLUTI/GRETI nestbox age-1 birds with only
+one matching source row are placed on `nestlings_never_resighted` instead;
+individuals of other species remain on this tab. The table is sorted by
+`first_seen`, then ring number.
+
+Data rows are not highlighted; conflicts and ambiguous links are indicated by
+the columns below. No summary note is added beneath the table.
 
 | Header | Definition |
 | --- | --- |
 | `ring_no` | Ring number used to group records into an individual. |
 | `species` | Species code from the first included record for the ring number. |
-| `sex` | Sex from the first included record; blank if that record's `sexingMethod` is `G` (provisional). |
+| `sex` | Sex `M` or `F` from the first included record, or from the earliest later record with `sexingMethod` not `G`. `U`, blank, and guessed records are ignored. Records are considered in source-row order. |
 | `first_seen` | Date from the first included record in `Ringing data` row order. |
 | `last_seen` | Latest valid date among the included records for the ring number. |
-| `n_records` | Number of included source records retained for the individual after the species, ring-number, and ring-type filters. |
+| `n_records` | Number of source records retained for the individual after the placeholder/invalid species, ring-number, and ring-type filters. |
 | `ring_type_first` | `ringType` value from the first included record. |
 | `age_first_seen` | Age code from the first included record. |
 | `hatch_year` | Estimate based on `first_seen` and `age_first_seen`: age 1 or 3 gives the calendar year of first sighting; age 4 gives `before [first-seen year]`; age 5 gives the previous calendar year; age 6 gives `before [first-seen year minus one]`. Other or missing age/date values produce a blank. |
@@ -72,7 +78,7 @@ ring number.
 | `hatched_nestbox` | First non-empty nestbox value found on an age-1 record for this ring number. Blank if no such record exists. |
 | `nestling_letter_id` | First non-empty `nestlingLetterID` value found for the ring number. |
 | `pit_tag` | First non-empty PIT tag value found for the ring number. |
-| `sex_conflict` | `YES` when a later non-provisional sex record differs from the initial non-empty sex; otherwise blank. |
+| `sex_conflict` | `YES` when a later non-G sex record is `M` or `F` and differs from the sex already selected for the bird; otherwise blank. `U` records do not create conflicts. |
 | `species_conflict` | `YES` when an included record has a different species code from the first included record; otherwise blank. |
 | `ambiguous_nestling_link` | `YES` when the same nestbox, nestling letter ID, and year are associated with more than one ring number; otherwise blank. |
 | `conflict_details` | Semicolon-separated details for detected sex or species conflicts. Blank when neither is detected. |
@@ -84,11 +90,12 @@ exact years. For example, a bird first seen in 2026 with age 4 has
 
 ### `nestlings_never_resighted`
 
-This tab has the same columns and layout as `Individuals`. It contains birds
-with at least one age-1 record with a non-empty nestbox and exactly one source
-row for that ring number among BLUTI/GRETI records. Any additional row with the
-same ring number counts as a resighting; the script does not require that row
-to have a later date or a particular ring type.
+This tab has the same columns and layout as `Individuals`. It contains only
+BLUTI/GRETI birds with at least one age-1 record with a non-empty `nestbox` and
+exactly one source row for that ring number among BLUTI/GRETI records. Any
+additional BLUTI/GRETI row with the same ring number counts as a resighting;
+the script does not require that row to have a later date or a particular ring
+type.
 
 ### `Errors`
 
@@ -107,12 +114,13 @@ numbers. Each affected ring number is listed in its own row.
 
 ## Counting notes
 
-- The script groups records by ring number and only includes `BLUTI` and
-  `GRETI`.
+- The script groups individual records by ring number across all species except
+  placeholder/invalid species values. Summary and nestling resighting
+  calculations are limited to `BLUTI` and `GRETI`.
 - The `Individuals` aggregation skips rows without a ring number and rows
   whose ring type is `X`, `LOST`, `NOTRINGED`, or `OVERLAPPED REMOVED`.
 - The resighting split and summary count a ring number as resighted when there
-  is any additional source row for it among those species. This check is made
+  is any additional BLUTI/GRETI source row for it. This check is made
   before the ring-type filter, so another row counts even if its ring type is
   normally skipped. The script does not compare dates to establish that the
   additional row occurred later.
