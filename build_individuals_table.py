@@ -40,7 +40,7 @@ OUT = OUTPUT_DIR / (
 )
 
 # ── Constants ─────────────────────────────────────────────────────────────────
-INCLUDED_SPECIES = {'BLUTI', 'GRETI'}
+TIT_SPECIES   = {'BLUTI', 'GRETI'}
 SKIP_SPECIES  = {'WINTER 2026 PLACEHOLDER', 'LOST', 'OVERLAPPED REMOVED', None}
 SKIP_RINGTYPES = {'NOTRINGED', 'LOST', 'OVERLAPPED REMOVED', 'X', None}
 
@@ -120,6 +120,11 @@ def format_date(val):
 def is_age_one(value):
     return value == 1 or (isinstance(value, str) and value.strip() == '1')
 
+def get_known_sex(value):
+    if isinstance(value, str):
+        value = value.strip().upper()
+    return value if value in ('M', 'F') else ''
+
 def estimate_hatch_year(first_date, first_age):
     """
     Estimate hatch year from first seen date and age code.
@@ -167,18 +172,22 @@ nestling_link_records = collections.defaultdict(dict)
 for i, row in enumerate(data):
     row_num  = i + 2  # 1-based index + header row
     species  = row[C_SPECIES]
-    if species not in INCLUDED_SPECIES:
+    if species in SKIP_SPECIES or (
+        isinstance(species, str) and not species.strip()
+    ):
         continue
 
     ringno   = row[C_RINGNO]
     nestbox  = row[C_NESTBOX]
     has_nestbox = bool(nestbox and str(nestbox).strip())
     if ringno:
-        ring_record_counts[ringno] += 1
+        if species in TIT_SPECIES:
+            ring_record_counts[ringno] += 1
         age = row[C_AGE]
         if is_age_one(age) and has_nestbox:
-            nestbox_age_one_ring_numbers.add(ringno)
             hatched_nestboxes.setdefault(ringno, nestbox)
+            if species in TIT_SPECIES:
+                nestbox_age_one_ring_numbers.add(ringno)
             if ringno in individuals and not individuals[ringno]['hatched_nestbox']:
                 individuals[ringno]['hatched_nestbox'] = nestbox
 
@@ -188,7 +197,7 @@ for i, row in enumerate(data):
     letterid = row[C_LETTERID]
     year     = get_year(date)
 
-    if ringno and date:
+    if species in TIT_SPECIES and ringno and date:
         year_species = (date.year, species)
         if ringtype_code == 'N':
             annual_ringed[year_species].add(ringno)
@@ -206,9 +215,6 @@ for i, row in enumerate(data):
         if date.month in (4, 5, 6) and is_age_one(row[C_AGE]) and has_nestbox:
             age_one_nestbox_by_species_year[(species, date.year)].add(ringno)
 
-    # Skip placeholder and invalid rows
-    if species in SKIP_SPECIES:
-        continue
     if not ringno:
         continue
     if str(ringtype) in SKIP_RINGTYPES:
@@ -219,7 +225,11 @@ for i, row in enumerate(data):
         individuals[ringno] = {
             'ring_no':          ringno,
             'species':          species,
-            'sex':              row[C_SEX] if row[C_SEXMTD] != 'G' else '',
+            'sex':              (
+                get_known_sex(row[C_SEX])
+                if row[C_SEXMTD] != 'G'
+                else ''
+            ),
             'first_seen':       date,
             'last_seen':        date,
             'first_ringtype':   ringtype,
@@ -245,13 +255,21 @@ for i, row in enumerate(data):
         if date and (ind['last_seen'] is None or date > ind['last_seen']):
             ind['last_seen'] = date
 
-        # Sex conflict (ignore G sexing method — that is provisional only)
-        if row[C_SEXMTD] != 'G' and row[C_SEX] and ind['sex']:
-            if row[C_SEX] != ind['sex']:
+        # Fill a blank sex from the earliest later non-G M/F record.
+        # Ignore G guesses and U (unknown) sex records.
+        later_sex = (
+            get_known_sex(row[C_SEX])
+            if row[C_SEXMTD] != 'G'
+            else ''
+        )
+        if later_sex:
+            if not ind['sex']:
+                ind['sex'] = later_sex
+            elif later_sex != ind['sex']:
                 ind['sex_conflict'] = True
                 ind['conflict_rows'].append(
                     f'Sex conflict row {row_num} '
-                    f'(recorded {row[C_SEX]}, expected {ind["sex"]})'
+                    f'(recorded {later_sex}, previously {ind["sex"]})'
                 )
 
         # Species conflict
@@ -271,7 +289,7 @@ for i, row in enumerate(data):
             ind['nestling_letter'] = letterid
 
     # Build nestling link lookup for future pre-ringing rows
-    if letterid and nestbox and year:
+    if species in TIT_SPECIES and letterid and nestbox and year:
         key = (nestbox, letterid, year)
         nestling_link_records[key].setdefault(ringno, {
             'row_num': row_num,
@@ -301,7 +319,7 @@ summary_years = {
 }
 summary_rows = []
 for year in sorted(summary_years):
-    for species in sorted(INCLUDED_SPECIES):
+    for species in sorted(TIT_SPECIES):
         key = (year, species)
         ringed = annual_ringed[key]
         nestbox_nestlings = annual_nestbox_nestlings[key]
@@ -332,25 +350,23 @@ never_resighted_ring_numbers = {
 }
 sorted_individuals = sorted(
     (ind for ind in individuals.values()
-     if ind['ring_no'] not in never_resighted_ring_numbers),
+     if ind['species'] not in TIT_SPECIES
+     or ind['ring_no'] not in never_resighted_ring_numbers),
     key=lambda x: (x['first_seen'] or datetime.date.min, x['ring_no'])
 )
 sorted_never_resighted = sorted(
     (ind for ind in individuals.values()
-     if ind['ring_no'] in never_resighted_ring_numbers),
+     if ind['species'] in TIT_SPECIES
+     and ind['ring_no'] in never_resighted_ring_numbers),
     key=lambda x: (x['first_seen'] or datetime.date.min, x['ring_no'])
 )
 
 # ── Styles ────────────────────────────────────────────────────────────────────
 FONT_HEADER   = Font(name='Arial', bold=True, color='FFFFFF', size=10)
 FONT_NORMAL   = Font(name='Arial', size=10)
-FONT_CONFLICT = Font(name='Arial', size=10, color='CC0000')
-FONT_NOTE     = Font(name='Arial', size=9, italic=True, color='666666')
 
 FILL_HEADER   = PatternFill('solid', fgColor='1A5276')
 FILL_ERROR_HEADER = PatternFill('solid', fgColor='8B0000')
-FILL_CONFLICT = PatternFill('solid', fgColor='FADBD8')
-FILL_AMBIG    = PatternFill('solid', fgColor='FEF9E7')
 
 thin   = Side(style='thin', color='CCCCCC')
 BORDER = Border(left=thin, right=thin, top=thin, bottom=thin)
@@ -361,9 +377,9 @@ def style_header(cell):
     cell.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
     cell.border    = BORDER
 
-def style_cell(cell, conflict=False, ambig=False):
-    cell.font      = FONT_CONFLICT if conflict else FONT_NORMAL
-    cell.fill      = FILL_CONFLICT if conflict else (FILL_AMBIG if ambig else PatternFill())
+def style_cell(cell):
+    cell.font      = FONT_NORMAL
+    cell.fill      = PatternFill()
     cell.alignment = Alignment(vertical='center')
     cell.border    = BORDER
 
@@ -518,9 +534,6 @@ for worksheet, records in (
     worksheet.row_dimensions[1].height = 35
 
     for r_idx, ind in enumerate(records, 2):
-        conflict = ind['sex_conflict'] or ind['species_conflict']
-        ambig    = ind['ambiguous_link']
-
         values = [
             ind['ring_no'],
             ind['species'],
@@ -538,37 +551,17 @@ for worksheet, records in (
             ind['pit_tag'] or '',
             'YES' if ind['sex_conflict'] else '',
             'YES' if ind['species_conflict'] else '',
-            'YES' if ambig else '',
+            'YES' if ind['ambiguous_link'] else '',
             '; '.join(ind['conflict_rows']) if ind['conflict_rows'] else '',
             ind['first_row'],
         ]
 
         for c_idx, val in enumerate(values, 1):
             cell = worksheet.cell(row=r_idx, column=c_idx, value=val)
-            style_cell(cell, conflict=conflict, ambig=ambig)
+            style_cell(cell)
 
     worksheet.freeze_panes = 'A2'
     worksheet.auto_filter.ref = f'A1:{get_column_letter(len(IND_COLS))}1'
-
-    # ── Summary note ──────────────────────────────────────────────────────────
-    note_row = len(records) + 3
-    note = worksheet.cell(
-        row=note_row, column=1,
-        value=(
-            f'Generated {datetime.datetime.now().strftime("%Y-%m-%d %H:%M")} '
-            f'from {len(data)} rows in {SRC.name}. '
-            f'{len(records)} unique ringed birds. '
-            f'Red rows = sex or species conflict. '
-            f'Yellow rows = ambiguous nestling letter ID link '
-            f'(same nestbox + letter + year on more than one ring number). '
-            f'Regenerate by running build_individuals_table.py.'
-        )
-    )
-    note.font = FONT_NOTE
-    worksheet.merge_cells(
-        start_row=note_row, start_column=1,
-        end_row=note_row,   end_column=len(IND_COLS)
-    )
 
 # ── Save ──────────────────────────────────────────────────────────────────────
 wb.save(OUT)
